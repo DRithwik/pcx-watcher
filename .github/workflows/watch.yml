@@ -1,0 +1,32 @@
+name: PCX watcher
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"     # every 5 min (GitHub may delay runs by a few minutes)
+  workflow_dispatch:           # "Run workflow" button for a manual test
+
+concurrency:
+  group: pcx-watcher
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Cache Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-chromium-1.49.1
+      - run: python -m playwright install --with-deps chromium
+      - name: Check PCX shows
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python watcher.py --once
